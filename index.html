@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drone-X | Hand Gesture Flight Simulator</title>
+    <link rel="stylesheet" href="styles.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <!-- Main Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Webcam Feed (for hand tracking) -->
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="handCanvas"></canvas>
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="screen active">
+        <div class="loading-content">
+            <div class="drone-logo">
+                <div class="rotor rotor-1"></div>
+                <div class="rotor rotor-2"></div>
+                <div class="rotor rotor-3"></div>
+                <div class="rotor rotor-4"></div>
+                <div class="drone-body"></div>
+            </div>
+            <h1 class="game-title">DRONE-X</h1>
+            <p class="subtitle">Hand Gesture Flight Simulator</p>
+            <div class="loading-bar">
+                <div class="loading-progress" id="loadingProgress"></div>
+            </div>
+            <p class="loading-text" id="loadingText">Initializing systems...</p>
+        </div>
+    </div>
+
+    <!-- Start Menu -->
+    <div id="startMenu" class="screen">
+        <div class="menu-content">
+            <h1 class="game-title glitch" data-text="DRONE-X">DRONE-X</h1>
+            <p class="subtitle">Navigate the city using only your hands</p>
+
+            <div class="menu-buttons">
+                <button class="btn btn-primary" id="startButton">
+                    <span class="btn-icon">✈️</span>
+                    <span>Start Flight</span>
+                </button>
+                <button class="btn btn-secondary" id="tutorialButton">
+                    <span class="btn-icon">🎓</span>
+                    <span>Tutorial</span>
+                </button>
+                <button class="btn btn-secondary" id="settingsButton">
+                    <span class="btn-icon">⚙️</span>
+                    <span>Settings</span>
+                </button>
+            </div>
+
+            <div class="high-score">
+                <p>High Score: <span id="highScoreDisplay">0</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tutorial Screen -->
+    <div id="tutorialScreen" class="screen">
+        <div class="tutorial-content">
+            <h2>Hand Gesture Controls</h2>
+
+            <div class="gesture-grid">
+                <div class="gesture-card">
+                    <div class="gesture-icon">✋</div>
+                    <h3>Altitude</h3>
+                    <p>Raise/lower your hand to ascend/descend</p>
+                </div>
+
+                <div class="gesture-card">
+                    <div class="gesture-icon">👆</div>
+                    <h3>Pitch</h3>
+                    <p>Tilt hand forward/back to fly forward/backward</p>
+                </div>
+
+                <div class="gesture-card">
+                    <div class="gesture-icon">👈</div>
+                    <h3>Yaw</h3>
+                    <p>Move hand left/right to rotate</p>
+                </div>
+
+                <div class="gesture-card">
+                    <div class="gesture-icon">🤚</div>
+                    <h3>Throttle</h3>
+                    <p>Open palm = fast, closed fist = slow</p>
+                </div>
+
+                <div class="gesture-card">
+                    <div class="gesture-icon">✌️</div>
+                    <h3>Boost</h3>
+                    <p>Peace sign for speed boost</p>
+                </div>
+
+                <div class="gesture-card">
+                    <div class="gesture-icon">👍</div>
+                    <h3>Auto-Stabilize</h3>
+                    <p>Thumbs up to toggle stabilization</p>
+                </div>
+            </div>
+
+            <div class="tutorial-footer">
+                <button class="btn btn-primary" id="startCalibration">
+                    <span>Calibrate Hand Tracking</span>
+                </button>
+                <button class="btn btn-secondary" id="backToMenu">
+                    <span>Back to Menu</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calibration Screen -->
+    <div id="calibrationScreen" class="screen">
+        <div class="calibration-content">
+            <h2>Hand Tracking Calibration</h2>
+            <p class="calibration-instruction">Position your hand in the camera view</p>
+
+            <div class="webcam-preview">
+                <div class="preview-frame">
+                    <canvas id="calibrationCanvas"></canvas>
+                </div>
+                <div class="hand-status" id="handStatus">
+                    <div class="status-indicator"></div>
+                    <span>Searching for hand...</span>
+                </div>
+            </div>
+
+            <div class="calibration-tips">
+                <h3>Tips for best tracking:</h3>
+                <ul>
+                    <li>Ensure good lighting</li>
+                    <li>Keep hand clearly visible</li>
+                    <li>Avoid cluttered background</li>
+                    <li>Position camera at chest level</li>
+                </ul>
+            </div>
+
+            <button class="btn btn-primary" id="startGame" disabled>
+                <span>Ready to Fly!</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD (Heads-Up Display) -->
+    <div id="hud" class="hud hidden">
+        <!-- Top Bar -->
+        <div class="hud-top">
+            <div class="hud-section">
+                <div class="hud-label">Score</div>
+                <div class="hud-value" id="scoreDisplay">0</div>
+            </div>
+
+            <div class="hud-section center">
+                <div class="checkpoint-indicator">
+                    <span class="checkpoint-label">Checkpoint</span>
+                    <span class="checkpoint-count" id="checkpointCount">0/10</span>
+                </div>
+            </div>
+
+            <div class="hud-section">
+                <div class="hud-label">Time</div>
+                <div class="hud-value" id="timeDisplay">0:00</div>
+            </div>
+        </div>
+
+        <!-- Left Panel -->
+        <div class="hud-left">
+            <div class="instrument altitude-meter">
+                <div class="instrument-label">Altitude</div>
+                <div class="instrument-value" id="altitudeDisplay">0m</div>
+                <div class="instrument-bar">
+                    <div class="bar-fill" id="altitudeBar"></div>
+                </div>
+            </div>
+
+            <div class="instrument speed-meter">
+                <div class="instrument-label">Speed</div>
+                <div class="instrument-value" id="speedDisplay">0 km/h</div>
+                <div class="instrument-bar">
+                    <div class="bar-fill" id="speedBar"></div>
+                </div>
+            </div>
+
+            <div class="instrument health-meter">
+                <div class="instrument-label">Hull Integrity</div>
+                <div class="instrument-value" id="healthDisplay">100%</div>
+                <div class="instrument-bar health-bar">
+                    <div class="bar-fill" id="healthBar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel -->
+        <div class="hud-right">
+            <div class="minimap">
+                <canvas id="minimapCanvas"></canvas>
+                <div class="compass" id="compass">
+                    <div class="compass-needle"></div>
+                    <div class="compass-label">N</div>
+                </div>
+            </div>
+
+            <div class="hand-tracking-status" id="trackingStatus">
+                <div class="status-icon">✋</div>
+                <div class="status-text">Hand Detected</div>
+            </div>
+        </div>
+
+        <!-- Center Crosshair -->
+        <div class="crosshair">
+            <div class="crosshair-center"></div>
+            <div class="crosshair-line h"></div>
+            <div class="crosshair-line v"></div>
+        </div>
+
+        <!-- Navigation Arrow -->
+        <div class="nav-arrow" id="navArrow">
+            <div class="arrow-icon">➤</div>
+            <div class="arrow-distance" id="arrowDistance">0m</div>
+        </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pauseMenu" class="screen overlay">
+        <div class="menu-content">
+            <h2>Paused</h2>
+            <div class="menu-buttons">
+                <button class="btn btn-primary" id="resumeButton">
+                    <span>Resume</span>
+                </button>
+                <button class="btn btn-secondary" id="restartButton">
+                    <span>Restart</span>
+                </button>
+                <button class="btn btn-secondary" id="quitButton">
+                    <span>Quit to Menu</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen" class="screen overlay">
+        <div class="gameover-content">
+            <h2 class="gameover-title">Flight Complete</h2>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Final Score</div>
+                    <div class="stat-value" id="finalScore">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Checkpoints</div>
+                    <div class="stat-value" id="finalCheckpoints">0/10</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Time</div>
+                    <div class="stat-value" id="finalTime">0:00</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Max Speed</div>
+                    <div class="stat-value" id="maxSpeed">0 km/h</div>
+                </div>
+            </div>
+
+            <div class="achievement" id="newHighScore" style="display: none;">
+                <span class="achievement-icon">🏆</span>
+                <span class="achievement-text">New High Score!</span>
+            </div>
+
+            <div class="menu-buttons">
+                <button class="btn btn-primary" id="playAgainButton">
+                    <span>Fly Again</span>
+                </button>
+                <button class="btn btn-secondary" id="mainMenuButton">
+                    <span>Main Menu</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Panel -->
+    <div id="settingsPanel" class="screen overlay">
+        <div class="settings-content">
+            <h2>Settings</h2>
+
+            <div class="settings-group">
+                <label>Hand Tracking Sensitivity</label>
+                <input type="range" id="sensitivitySlider" min="0.5" max="2" step="0.1" value="1">
+                <span id="sensitivityValue">1.0x</span>
+            </div>
+
+            <div class="settings-group">
+                <label>Graphics Quality</label>
+                <select id="qualitySelect">
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+
+            <div class="settings-group">
+                <label>Sound Volume</label>
+                <input type="range" id="volumeSlider" min="0" max="100" step="1" value="70">
+                <span id="volumeValue">70%</span>
+            </div>
+
+            <div class="settings-group">
+                <label>Show FPS Counter</label>
+                <input type="checkbox" id="fpsToggle">
+            </div>
+
+            <button class="btn btn-primary" id="saveSettings">
+                <span>Save Settings</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- FPS Counter -->
+    <div id="fpsCounter" class="fps-counter hidden">
+        <span id="fpsDisplay">60 FPS</span>
+    </div>
+
+    <!-- Notification System -->
+    <div id="notifications" class="notifications"></div>
+
+    <!-- Three.js and Dependencies -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.11.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/handpose@0.0.7/dist/handpose.min.js"></script>
+
+    <!-- Game Scripts -->
+    <script src="utils.js"></script>
+    <script src="handTracking.js"></script>
+    <script src="physics.js"></script>
+    <script src="controls.js"></script>
+    <script src="drone.js"></script>
+    <script src="city.js"></script>
+    <script src="environment.js"></script>
+    <script src="checkpoints.js"></script>
+    <script src="obstacles.js"></script>
+    <script src="collision.js"></script>
+    <script src="hud.js"></script>
+    <script src="ui.js"></script>
+    <script src="audio.js"></script>
+    <script src="game.js"></script>
+</body>
+
+</html>
